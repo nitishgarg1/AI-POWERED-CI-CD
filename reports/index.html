@@ -1,5 +1,4 @@
 <!DOCTYPE html>
-
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -12,6 +11,7 @@ body {
     font-family: "Segoe UI", sans-serif;
     background: linear-gradient(135deg, #1e3a8a, #7c3aed, #0f172a);
     color: #fff;
+    min-height: 100vh;
 }
 
 /* HEADER */
@@ -23,6 +23,7 @@ h1 {
     font-size: 34px;
     background: linear-gradient(90deg,#facc15,#fb7185);
     -webkit-background-clip: text;
+    background-clip: text;
     -webkit-text-fill-color: transparent;
 }
 
@@ -48,9 +49,9 @@ h1 {
 }
 
 /* STATUS COLORS */
-.success { color: #4ade80; }
-.warning { color: #facc15; }
-.danger { color: #f87171; }
+.success { color: #4ade80; font-weight: bold; font-size: 20px; }
+.warning { color: #facc15; font-weight: bold; font-size: 20px; }
+.danger  { color: #f87171; font-weight: bold; font-size: 20px; }
 
 /* BADGE */
 .badge {
@@ -60,9 +61,9 @@ h1 {
     font-weight: bold;
     display: inline-block;
 }
-.badge-green { background: #16a34a; }
+.badge-green  { background: #16a34a; }
 .badge-yellow { background: #ca8a04; }
-.badge-red { background: #dc2626; }
+.badge-red    { background: #dc2626; }
 
 /* BUTTON */
 a {
@@ -74,6 +75,9 @@ a {
     color: white;
     text-decoration: none;
 }
+a:hover {
+    filter: brightness(1.1);
+}
 
 /* AI BOX */
 .ai-box {
@@ -84,11 +88,21 @@ a {
     max-height: 250px;
     overflow-y: auto;
     font-size: 13px;
+    line-height: 1.6;
+    white-space: pre-wrap;
+    word-break: break-word;
 }
 
 /* BIG CARDS */
 .highlight {
     grid-column: span 2;
+}
+
+/* MOBILE FIX: one column, so wide cards must not span 2 */
+@media (max-width: 600px) {
+    .highlight { grid-column: span 1; }
+    h1 { font-size: 26px; }
+    .grid { padding: 14px; }
 }
 </style>
 
@@ -104,60 +118,52 @@ a {
 <div class="grid">
 
 <!-- DEPLOYMENT -->
-
 <div class="card highlight">
 <h3>🚀 Deployment Status</h3>
 <div id="deployStatus">Checking...</div>
 </div>
 
 <!-- RISK -->
-
 <div class="card highlight">
 <h3>🔥 Risk Score</h3>
 <div id="riskScore">Analyzing...</div>
 </div>
 
 <!-- TEST -->
-
 <div class="card">
 <h3>🧪 Tests</h3>
 <div id="testStatus">...</div>
-<a href="test-report/report.html">View</a>
+<a href="test-report/report.html" target="_blank">View</a>
 </div>
 
 <!-- COVERAGE -->
-
 <div class="card">
 <h3>📊 Coverage</h3>
 <div id="coverageStatus">...</div>
 </div>
 
 <!-- LINT -->
-
 <div class="card">
 <h3>🧹 Lint</h3>
 <div id="lintStatus">...</div>
-<a href="lint-report/flake8-report/index.html">View</a>
+<a href="lint-report/flake8-report/index.html" target="_blank">View</a>
 </div>
 
 <!-- SECURITY -->
-
 <div class="card">
 <h3>🔐 Security</h3>
 <div id="securityStatus">...</div>
-<a href="security-report/bandit-report.html">View</a>
+<a href="security-report/bandit-report.html" target="_blank">View</a>
 </div>
 
 <!-- DEPENDENCY -->
-
 <div class="card">
 <h3>📦 Dependency</h3>
 <div id="dependencyStatus">...</div>
-<a href="dependency-report/dependency-report.html">View</a>
+<a href="dependency-report/dependency-report.html" target="_blank">View</a>
 </div>
 
 <!-- AI -->
-
 <div class="card highlight">
 <h3>🤖 AI Insights</h3>
 
@@ -168,7 +174,6 @@ a {
 <div id="aiContent" class="ai-box">Loading AI insights...</div>
 
 <a href="ai-report/ai-report.txt" target="_blank">Full Report</a>
-
 </div>
 
 </div>
@@ -176,8 +181,14 @@ a {
 <script>
 
 // STATUS DATA
+let lastModified = null;
+
 fetch('status.json?t=' + Date.now())
-.then(res => res.json())
+.then(res => {
+    if (!res.ok) throw new Error("status.json not found");
+    lastModified = res.headers.get("Last-Modified");
+    return res.json();
+})
 .then(data => {
 
     function setStatus(id, value) {
@@ -218,13 +229,22 @@ fetch('status.json?t=' + Date.now())
     document.getElementById("riskScore").innerHTML = risk;
     document.getElementById("deployStatus").innerHTML = deploy;
 
+    // Time of the last pipeline deployment (falls back to now)
     document.getElementById("lastUpdated").innerText =
-        "Last updated: " + new Date().toLocaleString();
+        "Last updated: " + new Date(lastModified || Date.now()).toLocaleString();
+})
+.catch(() => {
+    document.getElementById("deployStatus").innerText = "Status data not found";
+    document.getElementById("riskScore").innerText = "Unknown";
+    document.getElementById("lastUpdated").innerText = "Run the pipeline to generate reports";
 });
 
 // AI DATA
 fetch('ai-report/ai-report.txt?t=' + Date.now())
-.then(res => res.text())
+.then(res => {
+    if (!res.ok) throw new Error("ai-report.txt not found");
+    return res.text();
+})
 .then(text => {
 
     document.getElementById("aiContent").innerText = text;
@@ -240,6 +260,8 @@ fetch('ai-report/ai-report.txt?t=' + Date.now())
 })
 .catch(() => {
     document.getElementById("aiContent").innerText = "AI report not found";
+    document.getElementById("aiSummary").innerText = "No AI report";
+    document.getElementById("aiSummary").className = "badge badge-red";
 });
 
 </script>
