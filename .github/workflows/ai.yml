@@ -1,0 +1,68 @@
+name: AI CI/CD Pipeline
+
+on: workflow_dispatch
+
+env:
+  IMAGE_NAME: fastapi-app
+permissions:
+  contents: write                # write means allowing pipeline can write content in current repo in github
+
+jobs:
+  test:
+    runs-on: ubuntu-22.04
+    env:
+      PYTHONPATH: .
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install Dependencies
+        run: |
+          pip install -r requirements.txt
+          pip install pytest pytest-cov pytest-html 
+
+      - name: Run Tests
+        run: |
+          pytest \
+          --junitxml=report.xml \
+          --cov=app \
+          --cov-report=xml \
+          --cov-report=html \
+          --html=report.html \
+          --self-contained-html \
+          --cov-fail-under=80
+
+      - name: Extract Coverage %
+        run: |
+          python <<EOF
+          import xml.etree.ElementTree as ET
+          import json
+          tree = ET.parse("coverage.xml")
+          root = tree.getroot()
+          coverage = float(root.attrib.get("line-rate", 0)) * 100
+          with open("status.json", "w") as f:
+              json.dump({
+                  "tests": "passed",
+                  "coverage": round(coverage, 2),
+                  "lint": "unknown",
+                  "security": "unknown",
+                  "dependency": "unknown"
+              }, f)
+          EOF
+
+      - name: Upload Test Reports + Status
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-report
+          path: |
+            report.xml
+            report.html
+            coverage.xml
+            htmlcov/
+            status.json
+
+  
