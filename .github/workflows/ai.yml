@@ -23,7 +23,7 @@ jobs:
       - name: Install Dependencies
         run: |
           pip install -r requirements.txt
-          pip install pytest pytest-cov pytest-html || true
+          pip install pytest pytest-cov pytest-html 
 
       - name: Run Tests
         run: |
