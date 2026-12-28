@@ -107,3 +107,45 @@ jobs:
           path: |
             flake8-report
             status.json
+  security:
+    runs-on: ubuntu-latest
+    needs: lint
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: lint-report
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Bandit
+        run: pip install bandit
+
+      - name: Run Security Scan
+        run: |
+          bandit -r app/ -f json -o bandit-report.json || true
+          bandit -r app/ -f html -o bandit-report.html || true
+
+          python <<EOF
+          import json
+          with open("status.json") as f:
+              status = json.load(f)
+          data = json.load(open("bandit-report.json"))
+          issues = data.get("results", [])
+          status["security"] = "passed" if len(issues) == 0 else "warning"
+          with open("status.json", "w") as f:
+              json.dump(status, f)
+          EOF
+
+      - name: Upload Security Reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: security-report
+          path: |
+            bandit-report.*
+            status.json
+
+  
