@@ -271,4 +271,138 @@ jobs:
             dependency-report.json
             status.json
             dependency-report.html
+  ai-analysis:
+    runs-on: ubuntu-latest
+    needs: dependency-scan
+    continue-on-error: true
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download Dependency Report
+        uses: actions/download-artifact@v4
+        with:
+          name: dependency-report
+
+      - name: Prepare AI Input
+        run: cat status.json > ai-input.txt
+
+      - name: Generate AI Insights with Gemini
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          if [ -z "$GEMINI_API_KEY" ]; then
+            echo "::error::GEMINI_API_KEY secret is missing"
+            exit 1
+          fi
+
+          REPORT="$(cat ai-input.txt)"
+
+          jq -n --arg report "$REPORT" \
+            '{
+              contents: [{
+                role: "user",
+                parts: [{
+                  text: ("You are a senior DevOps engineer and CI/CD specialist.
+
+          Analyze these pipeline results:
+          " + $report + "
+
+          Provide:
+          1. Pipeline health summary
+          2. Test coverage analysis
+          3. Code quality observations
+          4. Security recommendations
+          5. Dependency vulnerability recommendations
+          6. Actionable DevOps improvements
+
+          Keep the report professional and beginner-friendly.")
+                }]
+              }],
+              generationConfig: {
+                temperature: 0.3
+              }
+            }' > gemini-request.json
+
+          MODELS="gemini-3.1-flash-lite gemini-3.5-flash-lite gemini-3.8-flash"
+          SUCCESS=0
+
+          for MODEL in $MODELS; do
+            for ATTEMPT in 1 2 3 4; do
+              HTTP_CODE=$(curl --silent --show-error \
+                --output gemini-response.json \
+                --write-out "%{http_code}" \
+                "https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent" \
+                -H "x-goog-api-key: ${GEMINI_API_KEY}" \
+                -H "Content-Type: application/json" \
+                -d @gemini-request.json || true)
+
+              if [ "$HTTP_CODE" = "200" ]; then
+                echo "Gemini responded successfully using ${MODEL}"
+                SUCCESS=1
+                break 2
+              fi
+
+              echo "::warning::${MODEL} attempt ${ATTEMPT} returned HTTP ${HTTP_CODE}"
+
+              case "$HTTP_CODE" in
+                000|429|500|502|503|504)
+                  sleep $((ATTEMPT * 15))
+                  ;;
+                *)
+                  break
+                  ;;
+              esac
+            done
+          done
+
+          if [ "$SUCCESS" -ne 1 ]; then
+            echo "::error::All Gemini models failed. Last response:"
+            cat gemini-response.json || true
+            exit 1
+          fi
+
+      - name: Extract Gemini AI Summary
+        run: |
+          python <<'PY'
+          import json
+          import sys
+
+          with open("gemini-response.json") as f:
+              data = json.load(f)
+
+          candidates = data.get("candidates", [])
+
+          parts = (
+              candidates[0].get("content", {}).get("parts", [])
+              if candidates else []
+          )
+
+          result = "\n".join(
+              part.get("text", "")
+              for part in parts
+              if part.get("text")
+          )
+
+          if not result:
+              print(json.dumps(data, indent=2), file=sys.stderr)
+              raise SystemExit("Gemini returned no text response")
+
+          with open("ai-report.txt", "w") as f:
+              f.write(result)
+
+          print(result)
+          PY
+
+      - name: Show AI Summary in GitHub Actions
+        run: |
+          echo "## 🤖 Gemini AI DevOps Insights" >> $GITHUB_STEP_SUMMARY
+          cat ai-report.txt >> $GITHUB_STEP_SUMMARY
+
+      - name: Upload AI Report
+        uses: actions/upload-artifact@v4
+        with:
+          name: ai-report
+          path: ai-report.txt            
+            
 
