@@ -316,7 +316,7 @@ jobs:
           > request.json
 
         curl -s --fail-with-body \
-          "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent" \
+          "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent" \
           -H "x-goog-api-key: $GEMINI_API_KEY" \
           -H "Content-Type: application/json" \
           -d @request.json \
