@@ -57,7 +57,7 @@ flowchart LR
 | 3 | `security` | Bandit | Scans `app/` for common security issues |
 | 4 | `dependency-scan` | pip-audit | Audits `requirements.txt` for known CVEs and builds an HTML report |
 | 5 | `ai-analysis` | Gemini API | Analyzes the combined results and writes an AI summary |
-| 6 | `deploy-report` | GitHub Pages | Packages all reports and publishes the dashboard |
+| 6 | `deploy-report` | GitHub Pages (`deploy-pages`) | Packages all reports and publishes the dashboard |
 
 Each job updates a shared `status.json` and passes it to the next job as an artifact:
 
@@ -202,10 +202,11 @@ Get a free key from [Google AI Studio](https://aistudio.google.com/apikey), then
 
 ### 3. Enable GitHub Pages
 
-After the first successful run, go to **Settings → Pages** and set:
+Go to **Settings → Pages** and set:
 
-- **Source:** Deploy from a branch
-- **Branch:** `gh-pages` / `(root)`
+- **Source:** GitHub Actions
+
+Do this before the first run. The `deploy-report` job then publishes the dashboard directly, with no `gh-pages` branch needed.
 
 Your dashboard will be available at:
 
