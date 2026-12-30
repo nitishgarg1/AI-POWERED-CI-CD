@@ -206,7 +206,7 @@ Go to **Settings → Pages** and set:
 
 - **Source:** GitHub Actions
 
-Do this before the first run. The `deploy-report` job then publishes the dashboard directly, with no `gh-pages` branch needed.
+Do this before the first run. The `deploy-report` job then publishes the dashboard directly.
 
 Your dashboard will be available at:
 
